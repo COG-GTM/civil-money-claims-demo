@@ -52,7 +52,7 @@ export const legacyApi = new ApiClient(process.env.LEGACY_CLAIM_STORE_URL || 'ht
 export function apiForReference(reference: string): ApiClient { return reference.trim().toUpperCase().startsWith('000LC') ? legacyApi : civilApi; }
 export async function getCombinedClaims(query: Record<string, string | number> = {}, context?: ApiContext): Promise<Page<ClaimSummary>> {
   const page = Number(query.page || 0), size = Number(query.size || 20);
-  const params = new URLSearchParams(Object.fromEntries(Object.entries({ ...query, page: 0, size: Math.max(250, (page + 1) * size) }).map(([k, v]) => [k, String(v)])));
+  const params = new URLSearchParams(Object.fromEntries(Object.entries({ ...query, page: 0, size: (page + 1) * size }).map(([k, v]) => [k, String(v)])));
   const results = await Promise.all([civilApi, legacyApi].map(client => client.get<Page<ClaimSummary>>(`/api/claims?${params}`, context)));
   const items = results.flatMap(result => result.items).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return { items: items.slice(page * size, (page + 1) * size), total: results.reduce((n, result) => n + result.total, 0), page, size };

@@ -153,7 +153,7 @@ describe('caseworker case management', () => {
     const res = await agent.get('/caseworker?state=RESPONDED&from=2026-11-01&to=2026-11-04');
     expect(res.status).toBe(200); expect(res.text).toContain('000LC001'); expect(res.text).not.toContain('000MC001');
     expect(res.text).toMatch(/value="RESPONDED" selected/); expect(res.text).toContain('value="2026-11-01"');
-    for (const call of calls) expect(Object.fromEntries(call.url.searchParams)).toMatchObject({ state: 'RESPONDED', from: '2026-11-01', to: '2026-11-04', page: '0', size: '250' });
+    for (const call of calls) expect(Object.fromEntries(call.url.searchParams)).toMatchObject({ state: 'RESPONDED', from: '2026-11-01', to: '2026-11-04', page: '0', size: '20' });
   });
   it.each(['state=INVALID', 'from=2026-02-30', 'to=not-a-date', 'from=2026-11-06&to=2026-11-01', 'page=-1', 'page=999999'])('rejects invalid filters without calling APIs: %s', async query => {
     await signIn();
