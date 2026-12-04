@@ -44,7 +44,10 @@ async function apiResponse(input: string | URL | Request, init?: RequestInit): P
     if (url.searchParams.has('state')) items = items.filter(claim => claim.state === url.searchParams.get('state'));
     if (url.searchParams.has('from')) items = items.filter(claim => claim.createdAt.slice(0, 10) >= url.searchParams.get('from')!);
     if (url.searchParams.has('to')) items = items.filter(claim => claim.createdAt.slice(0, 10) <= url.searchParams.get('to')!);
-    return json({ items, total: items.length, page: 0, size: Number(url.searchParams.get('size')) });
+    // Both APIs order by createdAt (instant) DESC, reference DESC before applying size.
+    const at = new Map(items.map(claim => [claim, String(Date.parse(claim.createdAt)).padStart(15, '0') + (claim.createdAt.match(/\.\d{3}(\d*)/)?.[1] ?? '').padEnd(6, '0')]));
+    items.sort((a, b) => at.get(b)!.localeCompare(at.get(a)!) || b.reference.localeCompare(a.reference));
+    return json({ items: items.slice(0, Number(url.searchParams.get('size'))), total: items.length, page: 0, size: Number(url.searchParams.get('size')) });
   }
   if (url.pathname === '/api/ops/metrics') return json({ service: isLegacy ? 'legacy-claim-store' : 'civil-case-api', windowSeconds: 60, requestCount: 120, errorCount: 3, requestRate: 2, errorRate: 0.025, latestErrors: isLegacy ? [] : metricsErrors });
   if (url.pathname === '/api/ops/reset') return json({ status: 'reset', claims: isLegacy ? 40 : 160 });
@@ -153,7 +156,7 @@ describe('caseworker case management', () => {
     const res = await agent.get('/caseworker?state=RESPONDED&from=2026-11-01&to=2026-11-04');
     expect(res.status).toBe(200); expect(res.text).toContain('000LC001'); expect(res.text).not.toContain('000MC001');
     expect(res.text).toMatch(/value="RESPONDED" selected/); expect(res.text).toContain('value="2026-11-01"');
-    for (const call of calls) expect(Object.fromEntries(call.url.searchParams)).toMatchObject({ state: 'RESPONDED', from: '2026-11-01', to: '2026-11-04', page: '0', size: '250' });
+    for (const call of calls) expect(Object.fromEntries(call.url.searchParams)).toMatchObject({ state: 'RESPONDED', from: '2026-11-01', to: '2026-11-04', page: '0', size: '20' });
   });
   it.each(['state=INVALID', 'from=2026-02-30', 'to=not-a-date', 'from=2026-11-06&to=2026-11-01', 'page=-1', 'page=999999'])('rejects invalid filters without calling APIs: %s', async query => {
     await signIn();
@@ -165,8 +168,24 @@ describe('caseworker case management', () => {
     await signIn();
     const res = await agent.get('/caseworker?state=AWAITING_RESPONSE&page=1');
     expect(res.status).toBe(200); expect(res.text).toContain('Showing 21 to 40 of 45');
+    expect([...new Set([...res.text.matchAll(/000MC\d{3}/g)].map(match => match[0]))]).toEqual(Array.from({ length: 20 }, (_, index) => `000MC${String(25 - index).padStart(3, '0')}`));
     expect(res.text).toContain('href="/caseworker?state=AWAITING_RESPONSE&amp;page=2"');
     expect(res.text).toContain('href="/caseworker?state=AWAITING_RESPONSE"');
+  });
+  it('pages mixed-precision and offset timestamps by instant without repeating or skipping claims', async () => {
+    const createdAt = ['2026-11-05T09:00:00.123001Z', '2026-11-05T09:00:00.123Z', '2026-11-05T09:00:00.122999Z'];
+    claims = [
+      ...Array.from({ length: 22 }, (_, index) => ({ ...modern, reference: `000MC${String(index + 1).padStart(3, '0')}`, createdAt: index < 19 ? `2026-11-05T10:${String(59 - index).padStart(2, '0')}:00Z` : createdAt[index - 19] })),
+      { ...legacy, reference: '000LC001', createdAt: '2026-11-05T09:00:00.123500+00:00' },
+      { ...legacy, reference: '000LC002', createdAt: '2026-11-05T12:30:00.000+02:00' }
+    ];
+    const references = new Set(claims.map(claim => claim.reference));
+    await signIn();
+    const pages = await Promise.all([0, 1].map(async page => [...(await agent.get(`/caseworker?page=${page}`)).text.matchAll(/000(?:MC|LC)\d{3}/g)].map(match => match[0])));
+    const listed = pages.map(page => [...new Set(page)]);
+    expect(listed[0].slice(-2)).toEqual(['000MC019', '000LC002']);
+    expect(listed[1]).toEqual(['000LC001', '000MC020', '000MC021', '000MC022']);
+    expect(new Set(listed.flat())).toEqual(references);
   });
   it('renders empty filtered results without claiming an upstream failure is an empty list', async () => {
     await signIn();

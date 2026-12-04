@@ -56,7 +56,7 @@ export function registerRoutes(app: Express): void {
       if (filters[field] && !validDate(filters[field])) errors.push({ text: `Enter a valid ${field === 'from' ? 'from' : 'to'} date`, href: `#${field}` });
     }
     if (!errors.length && filters.from && filters.to && filters.from > filters.to) errors.push({ text: 'The to date must be on or after the from date', href: '#to' });
-    // The shared combined-list client requests up to 500 rows per API, sufficient for the 200-case seed.
+    // The combined-list client requests the first (page + 1) * pageSize rows from each API.
     const pageValue = text(req.query.page) || '0';
     if (!/^\d{1,2}$/.test(pageValue) || Number(pageValue) > 24) errors.push({ text: 'Select a page between 1 and 25', href: '#case-list' });
     const stateItems = [{ value: '', text: 'All states', selected: !filters.state }, ...states.map(state => ({ value: state, text: label(state), selected: filters.state === state }))];

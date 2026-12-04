@@ -56,7 +56,9 @@ describe('claimant dashboard routes', () => {
       if (url.pathname === '/api/claims') {
         if (listStatus !== 200) return Response.json({ message: 'Downstream unavailable' }, { status: listStatus });
         const items = claims.filter(item => item.reference.includes(url.port === '8081' ? 'LC' : 'MC'));
-        return Response.json({ items, total: items.length, page: 0, size: 250 });
+        const at = new Map(items.map(claim => [claim, String(Date.parse(claim.createdAt)).padStart(15, '0') + (claim.createdAt.match(/\.\d{3}(\d*)/)?.[1] ?? '').padEnd(6, '0')]));
+        items.sort((a, b) => at.get(b)!.localeCompare(at.get(a)!) || b.reference.localeCompare(a.reference));
+        return Response.json({ items: items.slice(0, Number(url.searchParams.get('size'))), total: items.length, page: 0, size: Number(url.searchParams.get('size')) });
       }
       const reference = url.pathname.split('/')[3];
       const claim = claims.find(item => item.reference === reference);
@@ -110,16 +112,16 @@ describe('claimant dashboard routes', () => {
   });
 
   it('paginates the merged list without duplicate or missing records', async () => {
-    claims = Array.from({ length: 12 }, (_, i) => fixture(`000${i % 2 ? 'LC' : 'MC'}${String(i + 1).padStart(3, '0')}`, { createdAt: `2026-02-${String(i + 1).padStart(2, '0')}T12:00:00Z` }));
+    claims = Array.from({ length: 17 }, (_, i) => fixture(`000${i < 15 ? 'MC' : 'LC'}${String(i + 1).padStart(3, '0')}`, { createdAt: `2026-02-${String(i + 1).padStart(2, '0')}T12:00:00Z` }));
     const app = signedInApp();
     const first = await request(app).get('/dashboard');
-    expect(first.text).toContain('Showing 1 to 10 of 12 claims');
+    expect(first.text).toContain('Showing 1 to 10 of 17 claims');
     expect(first.text).toContain('/dashboard?page=1');
     const second = await request(app).get('/dashboard?page=1');
     expect(second.status).toBe(200);
-    expect(second.text).toContain('Showing 11 to 12 of 12 claims');
-    expect(second.text).toContain('000MC001');
-    expect(second.text).not.toContain('000LC012');
+    expect(second.text).toContain('Showing 11 to 17 of 17 claims');
+    expect(second.text).toContain('000MC001'); expect(second.text).toContain('000MC007');
+    expect(second.text).not.toContain('000LC017'); expect(second.text).not.toContain('000MC008');
     expect((await request(app).get('/dashboard?page=-1')).headers.location).toBe('/dashboard');
     expect((await request(app).get('/dashboard?page=9999')).headers.location).toBe('/dashboard');
     expect((await request(app).get('/dashboard?page=9')).headers.location).toBe('/dashboard');
