@@ -168,6 +168,21 @@ describe('caseworker case management', () => {
     expect(res.text).toContain('href="/caseworker?state=AWAITING_RESPONSE&amp;page=2"');
     expect(res.text).toContain('href="/caseworker?state=AWAITING_RESPONSE"');
   });
+  it('pages mixed-precision and offset timestamps by instant without repeating or skipping claims', async () => {
+    const createdAt = ['2026-11-05T09:00:00.123001Z', '2026-11-05T09:00:00.123Z', '2026-11-05T09:00:00.122999Z'];
+    claims = [
+      ...Array.from({ length: 22 }, (_, index) => ({ ...modern, reference: `000MC${String(index + 1).padStart(3, '0')}`, createdAt: index < 19 ? `2026-11-05T10:${String(59 - index).padStart(2, '0')}:00Z` : createdAt[index - 19] })),
+      { ...legacy, reference: '000LC001', createdAt: '2026-11-05T09:00:00.123+00:00' },
+      { ...legacy, reference: '000LC002', createdAt: '2026-11-05T12:30:00.000+02:00' }
+    ];
+    const references = new Set(claims.map(claim => claim.reference));
+    await signIn();
+    const pages = await Promise.all([0, 1].map(async page => [...(await agent.get(`/caseworker?page=${page}`)).text.matchAll(/000(?:MC|LC)\d{3}/g)].map(match => match[0])));
+    const listed = pages.map(page => [...new Set(page)]);
+    expect(listed[0].slice(-2)).toEqual(['000MC019', '000LC002']);
+    expect(listed[1]).toEqual(['000MC020', '000MC021', '000LC001', '000MC022']);
+    expect(new Set(listed.flat())).toEqual(references);
+  });
   it('renders empty filtered results without claiming an upstream failure is an empty list', async () => {
     await signIn();
     expect((await agent.get('/caseworker?state=SETTLED')).text).toContain('No cases found');
