@@ -56,7 +56,7 @@ export async function getCombinedClaims(query: Record<string, string | number> =
   const results = await Promise.all([civilApi, legacyApi].map(client => client.get<Page<ClaimSummary>>(`/api/claims?${params}`, context)));
   const items = results.flatMap(result => result.items);
   // Order by instant (to the nanosecond) like both APIs do, so each API's row prefix merges without skips or repeats at the page cutoff.
-  const instant = new Map(items.map(item => [item, String(Date.parse(item.createdAt)).padStart(15, '0') + (item.createdAt.match(/\.\d{3}(\d*)/)?.[1] ?? '').padEnd(6, '0')]));
-  items.sort((a, b) => instant.get(b)!.localeCompare(instant.get(a)!));
+  const instant = new Map(items.map(item => [item, [Date.parse(item.createdAt), (item.createdAt.match(/\.\d{3}(\d*)/)?.[1] ?? '').padEnd(6, '0')] as const]));
+  items.sort((a, b) => { const [aMs, aSub] = instant.get(a)!, [bMs, bSub] = instant.get(b)!; return bMs - aMs || bSub.localeCompare(aSub); });
   return { items: items.slice(page * size, (page + 1) * size), total: results.reduce((n, result) => n + result.total, 0), page, size };
 }
