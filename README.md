@@ -29,7 +29,10 @@ The UI combines service lists and propagates request IDs/trace context. Each API
 Only **port 3000** is published. The ingress forwards the **unstripped** path; Express and Spring own their context paths.
 Build stages compile production code only (no tests); the runtime contains a JRE, pruned Node dependencies and one shared Java tracer.
 
+Export the three secrets in your shell first. A bare `-e NAME` with `NAME` unset blanks the image's local-only default, and PostgreSQL then exits with `superuser password is not specified`; to use the defaults, drop those three flags instead.
+
 ```sh
+export SESSION_SECRET="$(openssl rand -hex 24)" POSTGRES_PASSWORD="$(openssl rand -hex 16)" DEMO_RESET_TOKEN="$(openssl rand -hex 16)"
 docker build -f Dockerfile.devindemos --build-arg GIT_SHA="$(git rev-parse HEAD)" -t cmc-demo .
 docker run --name cmc-demo -p 3000:3000 \
   -e BASE_PATH=/f2ec3d90 -e DD_AGENT_HOST=your-private-agent-host \
@@ -39,7 +42,6 @@ curl --fail http://localhost:3000/f2ec3d90/health
 TRAFFIC_BASE_URL=http://localhost:3000/f2ec3d90 TRAFFIC_ITERATIONS=3 node scripts/traffic.ts
 ```
 
-Set the three secrets in your shell first (local-only defaults are provided if the flags are omitted).
 Use `DD_TRACE_ENABLED=false` when no agent exists. For an HTTPS ingress, set `COOKIE_SECURE=true`; forwarded protocol headers are preserved.
 The container starts the database, migrates/seeds both APIs, then starts the UI. Allow up to three minutes for initial readiness.
 Tini reaps children; any application/database process exit stops the entire container. Use at least **2 GB RAM**.
@@ -75,6 +77,8 @@ make down                # stop stack; preserve the database volume
 ```
 
 Wait for Java migrations/BPMN deployment before opening a flow. PostgreSQL is on host port **5433**, database/user/password `claims/claims/claims`. Override `POSTGRES_PASSWORD`, `SESSION_SECRET`, `DEMO_RESET_TOKEN` outside local use.
+If host port 5433 is already taken, remap it in an uncommitted Compose override file (`ports: !override ["5434:5432"]`) passed with `-f`.
+If `make test` fails with Testcontainers `client version 1.32 is too old`, your Docker Engine rejects docker-java's default API version: add `api.version=1.44` to `~/.docker-java.properties` and rerun.
 
 | Entry point | Local URL |
 |---|---|
@@ -168,7 +172,7 @@ The Blueprint validates against Render's official JSON Schema. An API key alone 
 
 ## Tests and quality
 
-- `make test`: production UI build, **134 Vitest/Supertest tests**, **6 traffic fixture tests** and traffic typecheck, **145 JUnit tests** (including **40 PostgreSQL Testcontainers integration cases**, real Camunda and camunda-bpm-assert), **legacy build-only**.
+- `make test`: production UI build, **135 Vitest/Supertest tests**, **6 traffic fixture tests** and traffic typecheck, **145 JUnit tests** (including **40 PostgreSQL Testcontainers integration cases**, real Camunda and camunda-bpm-assert), **legacy build-only**.
 - Base-path tests cover prefixed HTML/assets/forms, health, redirects, upload JSON, cookie scope, sign-in/sign-out and traffic-driver redirects.
 - `IntegratedWorkflowIT`: real REST/domain + seed + BPMN delegates + PDF storage + response cancellation + repeated reset, with a failed-reset rollback regression across business and workflow tables.
 - `./scripts/test-seed.sh`: isolated disposable PostgreSQL database, migrations and repeated seed reset assertions.
