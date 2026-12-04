@@ -29,7 +29,7 @@ The UI combines service lists and propagates request IDs/trace context. Each API
 Only **port 3000** is published. The ingress forwards the **unstripped** path; Express and Spring own their context paths.
 Build stages compile production code only (no tests); the runtime contains a JRE, pruned Node dependencies and one shared Java tracer.
 
-Export the three secrets first, in a shell you do not use for `make up` (Compose reads the same variables). A bare `-e NAME` with `NAME` unset blanks the image's local-only default and the container exits (for `POSTGRES_PASSWORD`: `superuser password is not specified`); to use the defaults, drop those three flags instead.
+Export the three secrets first, in a shell you do not use for `make up` (Compose reads the same variables). A bare `-e NAME` with `NAME` unset blanks the image's local-only default: a blank `POSTGRES_PASSWORD` (`superuser password is not specified`) or `SESSION_SECRET` stops the container, and a blank `DEMO_RESET_TOKEN` disables demo reset. To use the defaults, drop those three flags instead.
 
 ```sh
 export SESSION_SECRET="$(openssl rand -hex 24)" POSTGRES_PASSWORD="$(openssl rand -hex 16)" DEMO_RESET_TOKEN="$(openssl rand -hex 16)"
@@ -77,7 +77,7 @@ make down                # stop stack; preserve the database volume
 ```
 
 Wait for Java migrations/BPMN deployment before opening a flow. PostgreSQL is on host port **5433**, database/user/password `claims/claims/claims`. Override `POSTGRES_PASSWORD`, `SESSION_SECRET`, `DEMO_RESET_TOKEN` outside local use.
-If host port 5433 is already taken, set `ports: !override ["127.0.0.1:5434:5432"]` on `postgres` in an uncommitted override file, start with `docker compose -f docker-compose.yml -f <override> up --build -d` instead of `make up`, and use port 5434 in the host `DATABASE_URL` below.
+If host port 5433 is already taken, set `ports: !override ["127.0.0.1:5434:5432"]` on `postgres` in an uncommitted override file (`!override` needs Compose 2.24.4+), start with `docker compose -f docker-compose.yml -f <override> up --build -d` instead of `make up`, and use port 5434 in the host `DATABASE_URL` below.
 If `make test` fails with Testcontainers `client version 1.32 is too old`, your Docker Engine rejects docker-java's default API version: add `api.version=1.44` to `~/.docker-java.properties` and rerun.
 
 | Entry point | Local URL |
