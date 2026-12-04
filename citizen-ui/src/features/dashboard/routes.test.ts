@@ -56,7 +56,7 @@ describe('claimant dashboard routes', () => {
       if (url.pathname === '/api/claims') {
         if (listStatus !== 200) return Response.json({ message: 'Downstream unavailable' }, { status: listStatus });
         const items = claims.filter(item => item.reference.includes(url.port === '8081' ? 'LC' : 'MC'));
-        return Response.json({ items, total: items.length, page: 0, size: 250 });
+        return Response.json({ items: items.slice(0, Number(url.searchParams.get('size'))), total: items.length, page: 0, size: Number(url.searchParams.get('size')) });
       }
       const reference = url.pathname.split('/')[3];
       const claim = claims.find(item => item.reference === reference);

@@ -44,7 +44,7 @@ async function apiResponse(input: string | URL | Request, init?: RequestInit): P
     if (url.searchParams.has('state')) items = items.filter(claim => claim.state === url.searchParams.get('state'));
     if (url.searchParams.has('from')) items = items.filter(claim => claim.createdAt.slice(0, 10) >= url.searchParams.get('from')!);
     if (url.searchParams.has('to')) items = items.filter(claim => claim.createdAt.slice(0, 10) <= url.searchParams.get('to')!);
-    return json({ items, total: items.length, page: 0, size: Number(url.searchParams.get('size')) });
+    return json({ items: items.slice(0, Number(url.searchParams.get('size'))), total: items.length, page: 0, size: Number(url.searchParams.get('size')) });
   }
   if (url.pathname === '/api/ops/metrics') return json({ service: isLegacy ? 'legacy-claim-store' : 'civil-case-api', windowSeconds: 60, requestCount: 120, errorCount: 3, requestRate: 2, errorRate: 0.025, latestErrors: isLegacy ? [] : metricsErrors });
   if (url.pathname === '/api/ops/reset') return json({ status: 'reset', claims: isLegacy ? 40 : 160 });
