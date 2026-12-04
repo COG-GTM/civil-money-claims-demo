@@ -44,6 +44,9 @@ async function apiResponse(input: string | URL | Request, init?: RequestInit): P
     if (url.searchParams.has('state')) items = items.filter(claim => claim.state === url.searchParams.get('state'));
     if (url.searchParams.has('from')) items = items.filter(claim => claim.createdAt.slice(0, 10) >= url.searchParams.get('from')!);
     if (url.searchParams.has('to')) items = items.filter(claim => claim.createdAt.slice(0, 10) <= url.searchParams.get('to')!);
+    // Both APIs order by createdAt (instant) DESC, reference DESC before applying size.
+    const at = new Map(items.map(claim => [claim, String(Date.parse(claim.createdAt)).padStart(15, '0') + (claim.createdAt.match(/\.\d{3}(\d*)/)?.[1] ?? '').padEnd(6, '0')]));
+    items.sort((a, b) => at.get(b)!.localeCompare(at.get(a)!) || b.reference.localeCompare(a.reference));
     return json({ items: items.slice(0, Number(url.searchParams.get('size'))), total: items.length, page: 0, size: Number(url.searchParams.get('size')) });
   }
   if (url.pathname === '/api/ops/metrics') return json({ service: isLegacy ? 'legacy-claim-store' : 'civil-case-api', windowSeconds: 60, requestCount: 120, errorCount: 3, requestRate: 2, errorRate: 0.025, latestErrors: isLegacy ? [] : metricsErrors });
@@ -165,6 +168,7 @@ describe('caseworker case management', () => {
     await signIn();
     const res = await agent.get('/caseworker?state=AWAITING_RESPONSE&page=1');
     expect(res.status).toBe(200); expect(res.text).toContain('Showing 21 to 40 of 45');
+    expect([...new Set([...res.text.matchAll(/000MC\d{3}/g)].map(match => match[0]))]).toEqual(Array.from({ length: 20 }, (_, index) => `000MC${String(25 - index).padStart(3, '0')}`));
     expect(res.text).toContain('href="/caseworker?state=AWAITING_RESPONSE&amp;page=2"');
     expect(res.text).toContain('href="/caseworker?state=AWAITING_RESPONSE"');
   });

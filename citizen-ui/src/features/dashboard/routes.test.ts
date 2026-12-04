@@ -56,6 +56,8 @@ describe('claimant dashboard routes', () => {
       if (url.pathname === '/api/claims') {
         if (listStatus !== 200) return Response.json({ message: 'Downstream unavailable' }, { status: listStatus });
         const items = claims.filter(item => item.reference.includes(url.port === '8081' ? 'LC' : 'MC'));
+        const at = new Map(items.map(claim => [claim, String(Date.parse(claim.createdAt)).padStart(15, '0') + (claim.createdAt.match(/\.\d{3}(\d*)/)?.[1] ?? '').padEnd(6, '0')]));
+        items.sort((a, b) => at.get(b)!.localeCompare(at.get(a)!) || b.reference.localeCompare(a.reference));
         return Response.json({ items: items.slice(0, Number(url.searchParams.get('size'))), total: items.length, page: 0, size: Number(url.searchParams.get('size')) });
       }
       const reference = url.pathname.split('/')[3];
