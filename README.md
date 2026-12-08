@@ -88,16 +88,30 @@ Wait for Java migrations/BPMN deployment before opening a flow. PostgreSQL is on
 | Legacy API | http://localhost:8081/api/claims |
 | Camunda Cockpit | http://localhost:8080/camunda |
 
-Host development:
+Host development (run each long-running command in its own terminal, from the repository root):
 
 ```sh
 docker compose up -d postgres
-(cd citizen-ui && npm ci && npm run dev)
 mvn -B -s .mvn/settings.xml -f civil-case-api/pom.xml verify
 mvn -B -s .mvn/settings.xml -f legacy-claim-store/pom.xml -DskipTests package
+(cd citizen-ui && npm ci && npm run dev)   # long-running UI on :3000
 ```
 
-For host Java startup set `DATABASE_URL=postgresql://claims:claims@localhost:5433/claims`, `LOGGING_CONFIG=file:<repo>/observability/java/logback-spring.xml`. Legacy also needs `--add-opens=java.base/java.lang=ALL-UNNAMED` and `LEGACY_SEED_LOCATION=filesystem:<repo>/seed/legacy/migrations`; its Docker entrypoint supplies the Java 21 flag. Do not occupy Compose ports with duplicate host servers. See [CONTRACTS.md](CONTRACTS.md) and [legacy README](legacy-claim-store/README.md).
+`verify` runs the Testcontainers integration tests and writes `civil-case-api/target/app.jar` only if they pass. If it fails with `client version 1.32 is too old`, add `api.version=1.44` to `~/.docker-java.properties` and rerun, or build the jar alone with `-DskipTests package`.
+
+Start the two APIs (long-running, ports 8080 and 8081); the UI calls them on `localhost` by default:
+
+```sh
+DATABASE_URL=postgresql://claims:claims@localhost:5433/claims \
+  LOGGING_CONFIG=file:$PWD/observability/java/logback-spring.xml \
+  java -jar civil-case-api/target/app.jar
+DATABASE_URL=postgresql://claims:claims@localhost:5433/claims \
+  LOGGING_CONFIG=file:$PWD/observability/java/logback-spring.xml \
+  LEGACY_SEED_LOCATION=filesystem:$PWD/seed/legacy/migrations \
+  java --add-opens=java.base/java.lang=ALL-UNNAMED -jar legacy-claim-store/target/app.jar
+```
+
+Legacy needs `--add-opens` on Java 21; its Docker entrypoint supplies it. Do not occupy Compose ports with duplicate host servers. See [CONTRACTS.md](CONTRACTS.md) and [legacy README](legacy-claim-store/README.md).
 
 The checked-in public Google Maven Central mirror avoids observed Central rate limiting. All credentials in Compose are synthetic local defaults; never commit real secrets.
 
