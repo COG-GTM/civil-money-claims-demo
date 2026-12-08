@@ -97,7 +97,7 @@ mvn -B -s .mvn/settings.xml -f legacy-claim-store/pom.xml -DskipTests package
 (cd citizen-ui && npm ci && npm run dev)   # long-running UI on :3000
 ```
 
-`verify` runs the Testcontainers integration tests and writes `civil-case-api/target/app.jar` only if they pass. If it fails with `client version 1.32 is too old`, add `api.version=1.44` to `~/.docker-java.properties` and rerun, or build the jar alone with `-DskipTests package`.
+`verify` runs the Testcontainers integration tests and rebuilds `civil-case-api/target/app.jar` only if they pass; a failed run leaves no jar on a fresh checkout, or the previous one in place. If it fails with `client version 1.32 is too old`, add `api.version=1.44` to `~/.docker-java.properties` and rerun, or build the jar alone with `-DskipTests package`.
 
 Start the two APIs (long-running, ports 8080 and 8081); the UI calls them on `localhost` by default:
 
